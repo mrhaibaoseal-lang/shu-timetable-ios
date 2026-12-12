@@ -23,7 +23,8 @@ iPhone 原生 App，使用 SwiftUI 與 SwiftData。繁體中文、深色、冰�
 GitHub Actions 工作流程位於 `.github/workflows/build-ipa.yml`，只接受手動觸發。專案根目錄應直接包含 `.github`、`project.yml`、`App`、`Core` 與 `Tests`。
 
 - 預設只打包。macOS runner 先執行 Swift 核心測試，接著產生 Xcode 專案、編譯未簽名 Release、檢查資源和 Info.plist，再上傳 `SHUTimetable-unsigned` 成品。
-- 只有私人儲存庫的 main 分支手動勾選 `publish` 才會執行最後的 `mrhaibaoseal-lang/feather-source@main`，帶入 IPA 與 App 圖示。手機端以 Feather 簽名。Bundle ID 暫定 `tw.mrhaibaoseal.shutimetable`。
+- 在 main 分支手動勾選 `publish` 才會執行 `mrhaibaoseal-lang/feather-source@main`，帶入 IPA 與 App 圖示。私人來源會收錄公開 Release，IPA 也可從 GitHub 公開下載。手機端以 Feather 簽名，Bundle ID 為 `tw.mrhaibaoseal.shutimetable`。
+- 若已打包成功，可在勾選 `publish` 後填入 `source_run` 指定先前的建置編號。工作流程會核對 main 分支、建置結果與 App 原始碼，沿用既有 IPA。留空時會重新打包。
 - 編譯結果請查看對應提交的 GitHub Actions 紀錄。雲端打包不涵蓋 iPhone 真機驗證。
 
 ## 驗收項目

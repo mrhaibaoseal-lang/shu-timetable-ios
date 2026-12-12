@@ -3,16 +3,21 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: 打包成功後發佈到私人 Feather 來源
+        description: 發佈到私人 Feather 來源（會建立公開 Release）
         type: boolean
         default: false
         required: true
+      source_run:
+        description: 發佈已成功的 main 建置時填入 Run ID，留空則重新打包
+        type: string
+        required: false
 
 permissions:
   contents: read
 
 jobs:
   build:
+    if: ${{ !inputs.publish || inputs.source_run == '' }}
     runs-on: macos-26
     timeout-minutes: 30
     env:
@@ -68,18 +73,41 @@ jobs:
           retention-days: 14
   publish:
     needs: build
-    if: ${{ inputs.publish && github.event.repository.private && github.ref == 'refs/heads/main' }}
+    if: >-
+      ${{ !cancelled() && inputs.publish && github.ref == 'refs/heads/main' &&
+          (needs.build.result == 'success' || (needs.build.result == 'skipped' && inputs.source_run != '')) }}
     runs-on: macos-26
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
+      - name: 核對原始建置和目前的 App 程式碼
+        if: inputs.source_run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ inputs.source_run }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_RUN" =~ ^[0-9]+$ ]]
+          run="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN")"
+          jq -e '.conclusion == "success" and .event == "workflow_dispatch" and .head_branch == "main" and .path == ".github/workflows/build-ipa.yml"' <<< "$run"
+          sha="$(jq -r '.head_sha' <<< "$run")"
+          git diff --exit-code "$sha" HEAD -- App Core project.yml
       - uses: actions/download-artifact@v4
         with:
           name: SHUTimetable-unsigned
           path: build
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.source_run || github.run_id }}
+      - name: 檢查發佈檔
+        run: |
+          set -euo pipefail
+          unzip -tq build/SHUTimetable.ipa
+          shasum -a 256 build/SHUTimetable.ipa
       - name: 發佈至私人 Feather 來源
         uses: mrhaibaoseal-lang/feather-source@main
         with:
