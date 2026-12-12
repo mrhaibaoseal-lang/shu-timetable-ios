@@ -14,6 +14,7 @@ import UserNotifications
 
 @MainActor @Observable final class Store {
     private var container: ModelContainer?
+    private var lastPayload: Data?
     private(set) var table = Timetable()
     var failure: String?
     var ready = false
@@ -49,12 +50,41 @@ import UserNotifications
         }
     }
     init() {
+        #if ISOLATION_TESTS && targetEnvironment(simulator)
+        defer { runIsolationProbe() }
+        #endif
         do {
-            let db = try ModelContainer(for: LocalTable.self)
-            container = db
-            if let saved = try db.mainContext.fetch(FetchDescriptor<LocalTable>()).first {
-                table = try JSONDecoder().decode(Timetable.self, from: saved.payload)
+            // 簽名可能帶入 App Group。只開啟本 App 的專屬資料庫，不探查或遷移舊共用儲存。
+            let support = try FileManager.default.url(
+                for: .applicationSupportDirectory, in: .userDomainMask,
+                appropriateFor: nil, create: true
+            ).resolvingSymlinksInPath()
+            let home = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).resolvingSymlinksInPath()
+            let privateSupport = home.appendingPathComponent("Library", isDirectory: true)
+                .appendingPathComponent("Application Support", isDirectory: true)
+            let storeURL = support.appendingPathComponent("shutimetable.store", isDirectory: false)
+            guard support.path == privateSupport.path,
+                storeURL.resolvingSymlinksInPath().path == storeURL.path
+            else {
+                failure = "無法確認課表資料庫位於本 App 的專屬資料夾，已停止讀寫。"
+                return
             }
+
+            // SwiftData 的 url: 初始化方法沒有 groupContainer: 參數，開啟前驗證實際設定。
+            let configuration = ModelConfiguration(url: storeURL, cloudKitDatabase: .none)
+            guard configuration.url.standardizedFileURL == storeURL.standardizedFileURL,
+                configuration.groupAppContainerIdentifier == nil
+            else {
+                failure = "課表資料庫位置不符或使用了共用群組，已停止讀寫。"
+                return
+            }
+            let db = try ModelContainer(for: LocalTable.self, configurations: configuration)
+            db.mainContext.autosaveEnabled = false
+            if let saved = try checkedRow(db.mainContext) {
+                table = try JSONDecoder().decode(Timetable.self, from: saved.payload)
+                lastPayload = saved.payload
+            }
+            container = db
             ready = true
             #if DEBUG && targetEnvironment(simulator)
             if ProcessInfo.processInfo.arguments.contains("-showCampusMap") {
@@ -64,23 +94,39 @@ import UserNotifications
         } catch { failure = "讀取失敗，已停止寫入。\(error.localizedDescription)" }
     }
 
+    private func checkedRow(_ context: ModelContext) throws -> LocalTable? {
+        var query = FetchDescriptor<LocalTable>()
+        query.fetchLimit = 2
+        let rows = try context.fetch(query)
+        guard rows.count <= 1, rows.allSatisfy({ $0.key == "timetable-v1" }) else {
+            throw InputError("無法確認課表資料歸屬，已停止讀寫。")
+        }
+        return rows.first
+    }
+
     @discardableResult
     func save(_ next: Timetable) -> Bool {
         guard ready, let db = container?.mainContext else { return false }
         do {
             let data = try JSONEncoder().encode(next)
-            if let row = try db.fetch(FetchDescriptor<LocalTable>()).first {
+            let saved = try checkedRow(db)
+            guard saved?.payload == lastPayload else {
+                throw InputError("資料與上次讀取不符，請重新開啟 App。")
+            }
+            if let row = saved {
                 row.payload = data
             } else {
                 db.insert(LocalTable(data))
             }
             try db.save()
+            lastPayload = data
             table = next
             reminders.refresh(next)
             return true
         } catch {
             db.rollback()
-            failure = "儲存失敗。\(error.localizedDescription)"
+            ready = false
+            failure = "儲存失敗，已停止讀寫。\(error.localizedDescription)"
             return false
         }
     }
@@ -100,6 +146,7 @@ import UserNotifications
         date = id == nil || term?.contains(now) == true ? School.day(now) : term?.from ?? School.day(now)
     }
     func tick(_ new: Date) {
+        guard ready else { return }
         let old = School.day(now)
         now = new
         if School.day(new) != old {

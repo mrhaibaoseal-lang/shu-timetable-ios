@@ -20,6 +20,16 @@ permissions:
   contents: read
 
 jobs:
+  isolation:
+    if: ${{ !inputs.publish || inputs.source_run == '' }}
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: 在全新模擬器驗證沙盒隔離、升級與讀取失敗保護
+        run: bash Tests/check-isolation.sh
   campus-map:
     if: inputs.check_map
     runs-on: macos-26
@@ -93,10 +103,11 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   publish:
-    needs: build
+    needs: [build, isolation]
     if: >-
       ${{ !cancelled() && inputs.publish && github.ref == 'refs/heads/main' &&
-          (needs.build.result == 'success' || (needs.build.result == 'skipped' && inputs.source_run != '')) }}
+          ((needs.build.result == 'success' && needs.isolation.result == 'success') ||
+          (needs.build.result == 'skipped' && inputs.source_run != '')) }}
     runs-on: macos-26
     permissions:
       contents: write
@@ -117,7 +128,7 @@ jobs:
           run="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN")"
           jq -e '.conclusion == "success" and .event == "workflow_dispatch" and .head_branch == "main" and .path == ".github/workflows/build-ipa.yml"' <<< "$run"
           sha="$(jq -r '.head_sha' <<< "$run")"
-          git diff --exit-code "$sha" HEAD -- App Core project.yml
+          git diff --exit-code "$sha" HEAD -- App Core Tests project.yml .github/workflows/build-ipa.yml
       - uses: actions/download-artifact@v4
         with:
           name: SHUTimetable-unsigned
@@ -135,4 +146,4 @@ jobs:
           ipa: build/SHUTimetable.ipa
           icon: App/Assets.xcassets/AppIcon.appiconset/Icon.png
           description: 世新課表，查看今天的課、週課表和校園圖，設定首堂起床鬧鐘與課前通知。
-          notes: 改用極簡黑白介面，修正校園圖空白，保留教室定位與縮放。
+          notes: 使用世新課表專屬資料庫，不讀取或搬移舊版預設資料庫。舊版課表不會自動顯示。
