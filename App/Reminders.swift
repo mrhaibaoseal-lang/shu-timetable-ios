@@ -94,7 +94,7 @@ struct Receipt: Identifiable {
                         title: "起床 · \(event.course.name)", stopButton: stop, secondaryButton: nil,
                         secondaryButtonBehavior: nil)
                     let attributes = AlarmAttributes(
-                        presentation: AlarmPresentation(alert: alert), metadata: WakeMetadata(), tintColor: Color.ice)
+                        presentation: AlarmPresentation(alert: alert), metadata: WakeMetadata(), tintColor: .white)
                     let config = AlarmManager.AlarmConfiguration<WakeMetadata>.alarm(
                         schedule: .fixed(event.date), attributes: attributes)
                     do { _ = try await manager.schedule(id: event.alarmID, configuration: config) } catch {
@@ -165,7 +165,7 @@ struct ReminderPage: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text("自動 · \(store.active?.title ?? "假期停響")　預覽不影響排程").font(.footnote).foregroundStyle(.secondary)
                 Hero {
-                    Text("下一個起床鬧鐘").foregroundStyle(Color.ice).font(.subheadline.bold())
+                    Text("下一個起床鬧鐘").foregroundStyle(.secondary).font(.subheadline.bold())
                     if let next = actual.first(where: { $0.kind == .wake }) {
                         Text(School.time(next.date)).font(.system(size: 44, weight: .bold, design: .rounded))
                             .monospacedDigit()
@@ -175,11 +175,11 @@ struct ReminderPage: View {
                     }
                 }
                 VStack(alignment: .leading, spacing: 12) {
-                    Toggle("每天首堂課前起床", isOn: preference(\.wake))
+                    Toggle("每天首堂課前起床", isOn: preference(\.wake)).tint(.gray)
                     Stepper("提前 \(store.table.prefs.wakeLead) 分鐘", value: preference(\.wakeLead), in: 5...360, step: 5)
                     Text("AlarmKit · \(service.wakeState)").font(.footnote).foregroundStyle(.secondary)
                     Divider()
-                    Toggle("每堂課前通知", isOn: preference(\.notices))
+                    Toggle("每堂課前通知", isOn: preference(\.notices)).tint(.gray)
                     Stepper("提前 \(store.table.prefs.noticeLead) 分鐘", value: preference(\.noticeLead), in: 1...120)
                     Text("本機通知 · \(service.noticeState)").font(.footnote).foregroundStyle(.secondary)
                 }.panel()
@@ -209,7 +209,7 @@ struct ReminderPage: View {
                                 Text(item.label).font(.subheadline).foregroundStyle(.secondary)
                             }
                         } icon: {
-                            Image(systemName: item.kind == .wake ? "alarm" : "bell").foregroundStyle(Color.ice)
+                            Image(systemName: item.kind == .wake ? "alarm" : "bell").foregroundStyle(.primary)
                         }
                         Divider()
                     }

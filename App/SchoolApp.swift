@@ -56,6 +56,11 @@ import UserNotifications
                 table = try JSONDecoder().decode(Timetable.self, from: saved.payload)
             }
             ready = true
+            #if DEBUG && targetEnvironment(simulator)
+            if ProcessInfo.processInfo.arguments.contains("-showCampusMap") {
+                page = 2
+            }
+            #endif
         } catch { failure = "讀取失敗，已停止寫入。\(error.localizedDescription)" }
     }
 
@@ -125,7 +130,7 @@ final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
         WindowGroup {
             Shell(store: store)
                 .preferredColorScheme(.dark)
-                .tint(.ice)
+                .tint(.white)
                 .environment(\.locale, Locale(identifier: "zh_Hant_TW"))
                 .environment(\.calendar, School.calendar)
                 .environment(\.timeZone, School.calendar.timeZone)
@@ -158,8 +163,8 @@ struct Shell: View {
                             Hero {
                                 Text("第一份課表").font(.title.bold())
                                 Text("先設定開學與結束日期，再匯入課程或手動新增。").foregroundStyle(.secondary)
-                                Button("建立學期", systemImage: "plus") { store.sheet = .createTerm }.buttonStyle(
-                                    .borderedProminent)
+                                Button("建立學期", systemImage: "plus") { store.sheet = .createTerm }
+                                    .buttonStyle(.borderedProminent).foregroundStyle(.black)
                             }.padding()
                             Spacer()
                         }
@@ -211,14 +216,14 @@ struct Shell: View {
                     HStack(spacing: 5) {
                         Text((store.preview == nil ? "" : "預覽 · ") + (store.term?.title ?? "選擇學期"))
                         Image(systemName: "chevron.down").font(.caption2.bold())
-                    }.font(.subheadline.weight(.medium)).lineLimit(1)
+                    }.font(.subheadline.weight(.medium)).lineLimit(1).foregroundStyle(.secondary)
                 }
             }
             Spacer()
             Button("設定", systemImage: "slider.horizontal.3") { store.sheet = .settings }
                 .labelStyle(.iconOnly).buttonStyle(.bordered).buttonBorderShape(.circle)
             Button("匯入或新增", systemImage: "plus") { store.sheet = store.term == nil ? .createTerm : .add }
-                .labelStyle(.iconOnly).buttonStyle(.borderedProminent).buttonBorderShape(.circle)
+                .labelStyle(.iconOnly).buttonStyle(.borderedProminent).buttonBorderShape(.circle).foregroundStyle(.black)
         }.padding(.horizontal, 20).padding(.top, 6).disabled(!store.ready)
     }
 }
@@ -241,13 +246,17 @@ extension View {
 }
 
 extension Color {
-    static let ice = Color(red: 0.51, green: 0.84, blue: 1)
-    static let ink = Color(red: 0.028, green: 0.055, blue: 0.095)
-    static let panel = Color(red: 0.075, green: 0.115, blue: 0.17)
+    static let ink = Color.black
+    static let panel = Color(white: 0.105)
     init(course: Course) {
-        let hex = UInt64(course.color.dropFirst(), radix: 16) ?? 0x83D6FF
-        self.init(
-            red: Double((hex >> 16) & 255) / 255, green: Double((hex >> 8) & 255) / 255, blue: Double(hex & 255) / 255)
+        let hex = UInt64(course.color.dropFirst(), radix: 16) ?? 0xCECECE
+        // 只調整顯示飽和度，保留舊課表與備份的原色碼。
+        let r = Double((hex >> 16) & 255) / 255
+        let g = Double((hex >> 8) & 255) / 255
+        let b = Double(hex & 255) / 255
+        let gray = (r + g + b) / 3
+        func muted(_ value: Double) -> Double { gray + (value - gray) * 0.62 }
+        self.init(red: muted(r), green: muted(g), blue: muted(b))
     }
 }
 
@@ -256,32 +265,6 @@ struct Hero<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12, content: content)
             .frame(maxWidth: .infinity, alignment: .leading).padding(20)
-            .background(alignment: .bottomTrailing) {
-                Canvas { ctx, size in
-                    let w = size.width
-                    let h = size.height
-                    var path = Path()
-                    for i in 0...8 {
-                        let x = w * CGFloat(i) / 8
-                        let y = h * (0.08 + abs(0.60 - CGFloat(i) / 8) * 0.52)
-                        path.move(to: CGPoint(x: x, y: y))
-                        path.addLine(to: CGPoint(x: x, y: h))
-                    }
-                    for i in 0...9 {
-                        let y = h * (0.08 + CGFloat(i) * 0.113)
-                        path.move(to: CGPoint(x: 0, y: y + h * 0.31))
-                        path.addLine(to: CGPoint(x: w * 0.60, y: y))
-                        path.addLine(to: CGPoint(x: w, y: y + h * 0.21))
-                    }
-                    ctx.stroke(path, with: .color(.ice.opacity(0.27)), lineWidth: 1)
-                }.frame(width: 122, height: 128)
-            }
-            .background(
-                LinearGradient(
-                    colors: [Color(red: 0.06, green: 0.18, blue: 0.30), Color(red: 0.08, green: 0.33, blue: 0.50)],
-                    startPoint: .topLeading, endPoint: .bottomTrailing)
-            )
-            .clipShape(RoundedRectangle(cornerRadius: 26))
-            .overlay(RoundedRectangle(cornerRadius: 26).stroke(Color.ice.opacity(0.24)))
+            .background(Color(white: 0.145), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 }

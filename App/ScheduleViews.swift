@@ -39,7 +39,7 @@ struct Today: View {
                             Text("\(School.calendar.component(.day,from:date))").font(.headline.monospacedDigit())
                         }.frame(maxWidth: .infinity).padding(.vertical, 10)
                             .foregroundStyle(selected ? Color.ink : Color.primary)
-                            .background(selected ? Color.ice : Color.clear, in: RoundedRectangle(cornerRadius: 15))
+                            .background(selected ? Color.white : Color.clear, in: RoundedRectangle(cornerRadius: 15))
                             .opacity(term.contains(date) || selected ? 1 : 0.45)
                     }
                 }
@@ -47,12 +47,12 @@ struct Today: View {
             VStack(alignment: .leading, spacing: 18) {
                 Hero {
                     if let next {
-                        Text(status(next.course, next.date)).font(.subheadline.bold()).foregroundStyle(Color.ice)
+                        Text(status(next.course, next.date)).font(.subheadline.bold()).foregroundStyle(.secondary)
                         Text(next.course.name).font(.title.bold())
                         Text(next.course.hours).font(.headline.monospacedDigit())
                         RoomButton(store: store, course: next.course).buttonStyle(.bordered)
                     } else {
-                        Text(School.label(store.date)).foregroundStyle(Color.ice)
+                        Text(School.label(store.date)).foregroundStyle(.secondary)
                         Text(!term.contains(store.date) ? "學期外，提醒暫停" : daily.isEmpty ? "今天沒有課" : "今天的課上完了").font(
                             .title2.bold())
                         if store.date < term.from {
@@ -169,7 +169,11 @@ struct Week: View {
                 VStack(spacing: 2) {
                     Text(School.days[d])
                     Text("\(School.calendar.component(.day,from:date))").bold()
-                }.foregroundStyle(date == School.day(store.now) ? Color.ice : Color.primary).frame(height: 40)
+                }
+                .frame(maxWidth: .infinity).frame(height: 38)
+                .foregroundStyle(date == School.day(store.now) ? Color.black : Color.primary)
+                .background(date == School.day(store.now) ? Color.white : Color.clear, in: RoundedRectangle(cornerRadius: 11))
+                .frame(height: 40)
             }
             ZStack(alignment: .top) {
                 VStack(spacing: 0) {
@@ -199,7 +203,7 @@ struct Week: View {
                 if !c.room.isEmpty { Text(c.room).font(.system(size: 10, weight: .medium)).lineLimit(1) }
             }.minimumScaleFactor(0.72).multilineTextAlignment(.center).padding(2)
                 .frame(maxWidth: .infinity).frame(height: CGFloat(c.end - c.start + 1) * height - 3)
-                .foregroundStyle(.white).background(color.opacity(0.34), in: RoundedRectangle(cornerRadius: 8))
+                .foregroundStyle(.white).background(color.opacity(0.25), in: RoundedRectangle(cornerRadius: 8))
                 .overlay(alignment: .top) { Capsule().fill(color).frame(height: 3).padding(.horizontal, 4) }
         }.offset(y: CGFloat(c.start - 1) * height)
     }

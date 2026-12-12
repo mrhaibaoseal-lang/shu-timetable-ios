@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 extension Campus {
     static let local: Campus? = {
@@ -10,6 +11,13 @@ extension Campus {
 }
 
 struct MapPage: View {
+    private static let mapImage: UIImage? = {
+        guard let url = Bundle.main.url(forResource: "campus-map", withExtension: "jpg"),
+            let bytes = try? Data(contentsOf: url), let image = UIImage(data: bytes)
+        else { return nil }
+        return image.withRenderingMode(.alwaysOriginal)
+    }()
+
     @Bindable var store: Store
     @State private var zoom: CGFloat = 1
     @State private var offset = CGSize.zero
@@ -28,60 +36,75 @@ struct MapPage: View {
                 }.labelStyle(.iconOnly)
             }
         }.panel().padding(.horizontal, 18)
-        if let campus = Campus.local {
-            ZoomMap(image: Image("campus-map.jpg"), node: node, zoom: $zoom, offset: $offset)
-                .aspectRatio(875 / 775.0, contentMode: .fit)
-                .clipShape(RoundedRectangle(cornerRadius: 20)).padding(.horizontal, 14)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    if let n = node {
-                        Text(n.name).font(.title3.bold())
-                        let detail = campus.resolve(store.room).detail
-                        if detail != n.name { Text(detail).foregroundStyle(Color.ice) }
-                        Label("山洞口出發約 \(n.walkMins) 分鐘", systemImage: "figure.walk").font(.subheadline.bold())
-                        Text(n.walk)
-                        Text(n.floors).font(.footnote).foregroundStyle(.secondary)
-                    } else if !store.room.isEmpty {
-                        Text(campus.resolve(store.room).detail).foregroundStyle(Color.ice)
-                    }
-                    let rooms = Set((store.term?.on(store.date) ?? []).map(\.room).filter { !$0.isEmpty }).sorted()
-                    if !rooms.isEmpty {
-                        Text("當日教室").font(.headline)
-                        ScrollView(.horizontal) {
-                            HStack {
-                                ForEach(rooms, id: \.self) { name in
-                                    Button(name) {
-                                        store.room = name
-                                        typing = false
-                                    }.buttonStyle(.bordered)
-                                }
-                            }
-                        }
-                    }
-                    Text("校園地標").font(.headline)
-                    ForEach(
-                        campus.nodes.filter {
-                            store.room.clean.isEmpty || $0.name.localizedCaseInsensitiveContains(store.room.clean)
-                                || $0.id == node?.id
-                        }
-                    ) { n in
-                        Button {
-                            store.room = n.code
-                            typing = false
-                        } label: {
-                            HStack {
-                                Text(n.num).monospacedDigit()
-                                Text(n.name)
-                                Spacer()
-                                Image(systemName: "scope")
-                            }
-                        }.padding(.vertical, 4)
-                    }
-                }.panel().padding(.horizontal, 16)
-            }.scrollDismissesKeyboard(.immediately)
-        } else {
-            ContentUnavailableView("地圖資料無法開啟", systemImage: "map")
+        GeometryReader { area in
+            let ratio: CGFloat = 875.0 / 775.0
+            let width = max(1, min(area.size.width - 32, area.size.height * 0.60 * ratio))
+            VStack(spacing: 14) {
+                if let image = Self.mapImage {
+                    ZoomMap(image: Image(uiImage: image), node: node, zoom: $zoom, offset: $offset)
+                        .frame(width: width, height: width / ratio)
+                        .clipShape(RoundedRectangle(cornerRadius: 20))
+                } else {
+                    Label("無法讀取校園底圖，仍可查詢教室與步行路線。", systemImage: "photo.badge.exclamationmark")
+                        .panel().padding(.horizontal, 16)
+                }
+                if let campus = Campus.local {
+                    locations(campus)
+                } else {
+                    Text("無法讀取地標資料，仍可縮放查看全圖。").foregroundStyle(.secondary)
+                }
+            }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
+    }
+
+    private func locations(_ campus: Campus) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                if let n = node {
+                    Text(n.name).font(.title3.bold())
+                    let detail = campus.resolve(store.room).detail
+                    if detail != n.name { Text(detail).foregroundStyle(.secondary) }
+                    Label("山洞口出發約 \(n.walkMins) 分鐘", systemImage: "figure.walk").font(.subheadline.bold())
+                    Text(n.walk)
+                    Text(n.floors).font(.footnote).foregroundStyle(.secondary)
+                } else if !store.room.isEmpty {
+                    Text(campus.resolve(store.room).detail).foregroundStyle(.secondary)
+                }
+                let rooms = Set((store.term?.on(store.date) ?? []).map(\.room).filter { !$0.isEmpty }).sorted()
+                if !rooms.isEmpty {
+                    Text("當日教室").font(.headline)
+                    ScrollView(.horizontal) {
+                        HStack {
+                            ForEach(rooms, id: \.self) { name in
+                                Button(name) {
+                                    store.room = name
+                                    typing = false
+                                }.buttonStyle(.bordered)
+                            }
+                        }
+                    }
+                }
+                Text("校園地標").font(.headline)
+                ForEach(
+                    campus.nodes.filter {
+                        store.room.clean.isEmpty || $0.name.localizedCaseInsensitiveContains(store.room.clean)
+                            || $0.id == node?.id
+                    }
+                ) { n in
+                    Button {
+                        store.room = n.code
+                        typing = false
+                    } label: {
+                        HStack {
+                            Text(n.num).monospacedDigit()
+                            Text(n.name)
+                            Spacer()
+                            Image(systemName: "scope")
+                        }
+                    }.padding(.vertical, 4)
+                }
+            }.panel().padding(.horizontal, 16)
+        }.scrollDismissesKeyboard(.immediately)
     }
 }
 
@@ -98,15 +121,18 @@ struct ZoomMap: View {
             let scale = min(5, max(1, zoom * pinch))
             let move = limit(CGSize(width: offset.width + drag.width, height: offset.height + drag.height), size, scale)
             ZStack(alignment: .topLeading) {
-                image.resizable().frame(width: size.width, height: size.height)
+                image.resizable().scaledToFit().frame(width: size.width, height: size.height)
+                    .accessibilityLabel("世新大學校園圖")
                 if let n = node {
-                    Path { path in
+                    let route = Path { path in
                         for (i, p) in n.route.enumerated() {
                             let point = CGPoint(
                                 x: size.width * CGFloat(p[0]) / 875, y: size.height * CGFloat(p[1]) / 775)
                             if i == 0 { path.move(to: point) } else { path.addLine(to: point) }
                         }
-                    }.stroke(.blue, style: StrokeStyle(lineWidth: 3 / scale, lineCap: .round, dash: [5, 3]))
+                    }
+                    route.stroke(.white, style: StrokeStyle(lineWidth: 5 / scale, lineCap: .round))
+                    route.stroke(.black, style: StrokeStyle(lineWidth: 3 / scale, lineCap: .round, dash: [5, 3]))
                     Circle().fill(.red).stroke(.white, lineWidth: 2 / scale).frame(
                         width: 18 / scale, height: 18 / scale
                     ).shadow(radius: 2)
@@ -129,6 +155,9 @@ struct ZoomMap: View {
                 }
             )
             .onChange(of: node?.id, initial: true) { _, _ in focus(size) }
+            .onChange(of: size) { _, newSize in
+                if node != nil { focus(newSize) }
+            }
             .overlay(alignment: .bottomTrailing) {
                 HStack {
                     Button("全圖", systemImage: "arrow.down.right.and.arrow.up.left") {
@@ -136,7 +165,7 @@ struct ZoomMap: View {
                         offset = .zero
                     }
                     Button("定位", systemImage: "scope") { focus(size) }.disabled(node == nil)
-                }.labelStyle(.iconOnly).buttonStyle(.borderedProminent).padding(8)
+                }.labelStyle(.iconOnly).buttonStyle(.borderedProminent).foregroundStyle(.black).padding(8)
             }
         }
     }

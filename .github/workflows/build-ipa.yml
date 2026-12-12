@@ -11,11 +11,32 @@ on:
         description: 發佈已成功的 main 建置時填入 Run ID，留空則重新打包
         type: string
         required: false
+      check_map:
+        description: 在 iPhone 16 Plus 模擬器驗證校園圖並保存截圖
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
+  campus-map:
+    if: inputs.check_map
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: 模擬器顯示檢查
+        run: bash Tests/check-map.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: CampusMap-iPhone16Plus
+          path: build/campus-screen.png
+          if-no-files-found: warn
+          retention-days: 7
   build:
     if: ${{ !inputs.publish || inputs.source_run == '' }}
     runs-on: macos-26
@@ -114,4 +135,4 @@ jobs:
           ipa: build/SHUTimetable.ipa
           icon: App/Assets.xcassets/AppIcon.appiconset/Icon.png
           description: 世新課表，查看今天的課、週課表和校園圖，設定首堂起床鬧鐘與課前通知。
-          notes: 世新課表原生版
+          notes: 改用極簡黑白介面，修正校園圖空白，保留教室定位與縮放。

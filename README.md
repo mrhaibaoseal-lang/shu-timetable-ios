@@ -1,6 +1,6 @@
 # 世新課表
 
-iPhone 原生 App，使用 SwiftUI 與 SwiftData。繁體中文、深色、冰藍主色。最低部署版本為 iOS 26。專案以 XcodeGen 的 `project.yml` 定義，不含簽名資料。
+iPhone 原生 App，使用 SwiftUI 與 SwiftData。繁體中文、極簡黑白介面，保留柔和的課程配色。最低部署版本為 iOS 26。專案以 XcodeGen 的 `project.yml` 定義，不含簽名資料。
 
 ## 第一次使用
 

@@ -215,12 +215,12 @@ struct ImportPage: View {
         if let s = reading.settings {
             Section("備份設定") {
                 if let a = s.semStart, let b = s.semEnd, School.parse(a) != nil, School.parse(b) != nil {
-                    Toggle("採用備份日期 \(a) ～ \(b)", isOn: $useDates)
+                    Toggle("採用備份日期 \(a) ～ \(b)", isOn: $useDates).tint(.gray)
                 }
                 if let wake = s.alarmMins, let notice = s.remindMins, (5...360).contains(wake),
                     (1...120).contains(notice)
                 {
-                    Toggle("更新全域起床與通知提前時間為 \(wake)／\(notice) 分鐘", isOn: $useMinutes)
+                    Toggle("更新全域起床與通知提前時間為 \(wake)／\(notice) 分鐘", isOn: $useMinutes).tint(.gray)
                 }
                 if let issue = destination.issue(in: store.table.terms) { Text(issue).foregroundStyle(.orange) }
             }
@@ -243,17 +243,17 @@ struct ImportPage: View {
                             set: { checked in
                                 if checked { replace.insert(c.id) } else { replace.remove(c.id) }
                                 verified = false
-                            }))
+                            })).tint(.gray)
                 }
             }
         }
         Section("差異預覽") {
             Text("新增 \(diff.added.count) · 取代 \(diff.removed.count) · 略過重複 \(diff.duplicates)")
-            ForEach(diff.added) { Text("＋ \($0.slot) \($0.name) \($0.room)").foregroundStyle(Color.ice) }
+            ForEach(diff.added) { Text("＋ \($0.slot) \($0.name) \($0.room)").foregroundStyle(Color.primary) }
             ForEach(diff.removed) { Text("－ \($0.slot) \($0.name) \($0.room)").foregroundStyle(.orange) }
             ForEach(diff.problems.indices, id: \.self) { Text(diff.problems[$0]).foregroundStyle(.orange) }
             Text("其餘 \(original.courses.count - diff.removed.count) 堂保留。設定可還原最近一次匯入前的課程。").font(.footnote)
-            Toggle("已核對課程和節次", isOn: $verified).disabled(!diff.allowed)
+            Toggle("已核對課程和節次", isOn: $verified).tint(.gray).disabled(!diff.allowed)
         }
     }
 
