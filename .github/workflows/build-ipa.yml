@@ -1,0 +1,89 @@
+name: 世新課表未簽名 IPA
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 打包成功後發佈到私人 Feather 來源
+        type: boolean
+        default: false
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      ICON: App/Assets.xcassets/AppIcon.appiconset/Icon.png
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: 確認 iOS SDK 並執行核心測試
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          SDK="$(xcrun --sdk iphoneos --show-sdk-version)"
+          echo "iOS SDK $SDK"
+          [[ "${SDK%%.*}" -ge 26 ]]
+          mkdir -p build
+          xcrun --sdk macosx swiftc Core/*.swift Tests/main.swift -o build/checks
+          ./build/checks
+      - name: 產生 Xcode 專案
+        run: |
+          set -euo pipefail
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate
+          plutil -lint Generated/Info.plist
+      - name: 編譯 iPhone Release 並檢查未簽名 IPA
+        run: |
+          set -euo pipefail
+          xcodebuild archive -project SHUTimetable.xcodeproj -scheme SHUTimetable \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$PWD/build/SHU.xcarchive" \
+            CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+          mkdir -p build/Payload
+          cp -R build/SHU.xcarchive/Products/Applications/SHUTimetable.app build/Payload/
+          app=build/Payload/SHUTimetable.app
+          test -x "$app/SHUTimetable"
+          test -s "$app/campus-map.jpg"
+          test -s "$app/campus.json"
+          test -s "$app/Assets.car"
+          test -s "$ICON"
+          test ! -e "$app/embedded.mobileprovision"
+          test ! -d "$app/_CodeSignature"
+          test -n "$(plutil -extract NSAlarmKitUsageDescription raw "$app/Info.plist")"
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = tw.mrhaibaoseal.shutimetable
+          cd build
+          /usr/bin/zip -qry SHUTimetable.ipa Payload
+          unzip -tq SHUTimetable.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SHUTimetable-unsigned
+          path: build/SHUTimetable.ipa
+          if-no-files-found: error
+          retention-days: 14
+  publish:
+    needs: build
+    if: ${{ inputs.publish && github.event.repository.private && github.ref == 'refs/heads/main' }}
+    runs-on: macos-26
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: SHUTimetable-unsigned
+          path: build
+      - name: 發佈至私人 Feather 來源
+        uses: mrhaibaoseal-lang/feather-source@main
+        with:
+          ipa: build/SHUTimetable.ipa
+          icon: App/Assets.xcassets/AppIcon.appiconset/Icon.png
+          description: 世新課表，查看今天的課、週課表和校園圖，設定首堂起床鬧鐘與課前通知。
+          notes: 世新課表原生版

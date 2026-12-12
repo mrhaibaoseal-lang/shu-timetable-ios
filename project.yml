@@ -1,0 +1,47 @@
+name: SHUTimetable
+options:
+  deploymentTarget:
+    iOS: "26.0"
+  developmentLanguage: zh-Hant
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_STRICT_CONCURRENCY: minimal
+targets:
+  SHUTimetable:
+    type: application
+    platform: iOS
+    sources:
+      - path: Core
+      - path: App
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: tw.mrhaibaoseal.shutimetable
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: NO
+        SUPPORTS_MACCATALYST: NO
+    info:
+      path: Generated/Info.plist
+      properties:
+        CFBundleDisplayName: 世新課表
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: zh-Hant
+        CFBundleLocalizations: [zh-Hant]
+        NSAlarmKitUsageDescription: 依課表在每天第一堂課前設定起床鬧鐘，學期外不響。
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+          UISceneConfigurations: {}
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIUserInterfaceStyle: Dark
+schemes:
+  SHUTimetable:
+    build:
+      targets:
+        SHUTimetable: all
+    archive:
+      config: Release
